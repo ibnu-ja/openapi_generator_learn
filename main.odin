@@ -13,6 +13,7 @@ Schema :: struct {
 	enum_val:    []string `json:"enum"`,
 	ref:         string `json:"$ref"`,
 	items:       Items,
+	all_of:      []Schema `json:"allOf"`,
 }
 
 Items :: struct {
@@ -29,6 +30,7 @@ main :: proc() {
 		"./fixtures/Child.json",
 		"./fixtures/ExplicitStatus.json",
 		"./fixtures/AlbumID3.json",
+		"./fixtures/AlbumID3WithSongs.json",
 	}
 
 	init_file()
@@ -44,9 +46,9 @@ main :: proc() {
 			return
 		}
 
-		plain: Schema
+		schema: Schema
 
-		if err := json.unmarshal(content, &plain); err != nil {
+		if err := json.unmarshal(content, &schema); err != nil {
 			log.error("Failed to unmarshal JSON")
 			return
 		}
@@ -56,12 +58,12 @@ main :: proc() {
 
 		// log.info(os.stem(file_to_process))
 
-		if (len(plain.enum_val) > 0 && plain.type == "string") {
-			write_enum(plain, name)
+		if (len(schema.enum_val) > 0 && schema.type == "string") {
+			write_enum(schema, name)
 		} else {
 			keys := ordered_property_keys(content)
 			defer delete(keys)
-			write_struct(plain, name, keys[:])
+			write_struct(schema, name, keys[:])
 		}
 
 		if i != len(files) - 1 {

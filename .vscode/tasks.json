@@ -1,0 +1,203 @@
+{
+    // See https://go.microsoft.com/fwlink/?LinkId=733558
+    // for the documentation about the tasks.json format
+    "version": "2.0.0",
+    "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+    },
+    "problemMatcher": {
+        "owner": "odin",
+        "source": "Odin",
+        "fileLocation": "absolute",
+        "pattern": {
+            "regexp": "^(.*?)(\\((\\d+):(\\d+)\\))\\s+(Syntax\\s+)?(Error|Warning):\\s+(.+)$",
+            "file": 1,
+            "line": 3,
+            "column": 4,
+            "severity": 6,
+            "message": 7
+        }
+    },
+    "tasks": [
+        {
+            "label": "Create build directory - Debug",
+            "type": "shell",
+            "command": "mkdir -p ./out/debug",
+            "linux": {
+                "command": "mkdir -p ./out/debug"
+            },
+            "osx": {
+                "command": "mkdir -p ./out/debug"
+            },
+            "windows": {
+                "command": "cmd",
+                "args": [
+                    "/C",
+                    "if not exist .\\out\\debug mkdir .\\out\\debug"
+                ]
+            }
+        },
+        {
+            "label": "Create build directory - Release",
+            "type": "shell",
+            "command": "mkdir -p ./out/release",
+            "linux": {
+                "command": "mkdir -p ./out/release"
+            },
+            "osx": {
+                "command": "mkdir -p ./out/release"
+            },
+            "windows": {
+                "command": "cmd",
+                "args": [
+                    "/C",
+                    "if not exist .\\out\\release mkdir .\\out\\release"
+                ]
+            }
+        },
+        {
+            "label": "Build - Debug",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "dependsOn": "Create build directory - Debug",
+            "type": "process",
+            "command": "odin",
+            "args": [
+                "build",
+                "${fileDirname}",
+                "-debug",
+                // "-vet",
+                "-strict-style",
+                "-show-timings"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/out/debug"
+            },
+            "linux": {
+                "options": {
+                    "cwd": "${workspaceFolder}/out/debug"
+                }
+            },
+            "osx": {
+                "options": {
+                    "cwd": "${workspaceFolder}/out/debug"
+                }
+            },
+            "windows": {
+                "options": {
+                    "cwd": "${workspaceFolder}\\out\\debug"
+                }
+            }
+        },
+        {
+            "label": "Build - Release",
+            "group": "build",
+            "dependsOn": "Create build directory - Release",
+            "type": "process",
+            "command": "odin",
+            "args": [
+                "build",
+                "${fileDirname}",
+                // "-vet",
+                "-strict-style",
+                "-show-timings"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/out/release"
+            },
+            "linux": {
+                "options": {
+                    "cwd": "${workspaceFolder}/out/release"
+                }
+            },
+            "osx": {
+                "options": {
+                    "cwd": "${workspaceFolder}/out/release"
+                }
+            },
+            "windows": {
+                "options": {
+                    "cwd": "${workspaceFolder}\\out\\release"
+                }
+            }
+        },
+        {
+            "label": "Check",
+            "group": "build",
+            "type": "process",
+            "command": "odin",
+            "args": [
+                "check",
+                "${fileDirname}",
+                // "-vet",
+                "-strict-style"
+            ]
+        },
+        {
+            "label": "Clean",
+            "group": "build",
+            "type": "shell",
+            "command": "rm",
+            "args": [
+                "-rf",
+                "${workspaceFolder}/out"
+            ],
+            "linux": {
+                "command": "rm",
+                "args": [
+                    "-rf",
+                    "${workspaceFolder}/out"
+                ]
+            },
+            "osx": {
+                "command": "rm",
+                "args": [
+                    "-rf",
+                    "${workspaceFolder}/out"
+                ]
+            },
+            "windows": {
+                "command": "powershell",
+                "args": [
+                    "-Command",
+                    "if (Test-Path '${workspaceFolder}\\out') { Remove-Item -Recurse -Force '${workspaceFolder}\\out' }"
+                ]
+            }
+        },
+        {
+            "label": "Profile Memory",
+            "group": "test",
+            "type": "process",
+            "dependsOn": "Build - Debug",
+            "command": "valgrind",
+            "args": [
+                "--tool=massif",
+                "${workspaceFolder}/out/debug/${fileDirnameBasename}"
+            ],
+            "linux": {
+                "command": "valgrind",
+                "args": [
+                    "--tool=massif",
+                    "${workspaceFolder}/out/debug/${fileDirnameBasename}"
+                ]
+            },
+            "osx": {
+                "command": "leaks",
+                "args": [
+                    "--atExit",
+                    "--",
+                    "${workspaceFolder}/out/debug/${fileDirnameBasename}"
+                ]
+            },
+            "windows": {
+                "command": "MTuner.exe",
+                "args": [
+                    "${workspaceFolder}/out/debug/${fileDirnameBasename}.exe"
+                ]
+            }
+        }
+    ]
+}

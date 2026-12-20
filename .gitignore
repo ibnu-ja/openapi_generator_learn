@@ -1,4 +1,5 @@
 # Odin build binaries & object files
+out/
 openapi_generator_learn
 *.bin
 *.out

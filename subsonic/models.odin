@@ -23,3 +23,7 @@ Album_Id3 :: struct {
 	explicit_status: Explicit_Status `json:"explicitStatus"`,
 	release_types:   []string `json:"releaseTypes"`, // The types of this album release.
 }
+
+// 
+Album_Id3with_Songs :: struct {
+}

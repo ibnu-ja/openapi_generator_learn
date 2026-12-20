@@ -5,12 +5,44 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Launch",
+            "name": "Launch - Debug",
             "type": "lldb",
             "request": "launch",
-            "program": "${workspaceRoot}/<your program>",
+            "preLaunchTask": "Build - Debug",
+            "program": "${workspaceFolder}/out/debug/${fileDirnameBasename}",
             "args": [],
-            "cwd": "${workspaceRoot}"
+            "cwd": "${workspaceFolder}",
+            "console": "internalConsole",
+            "internalConsoleOptions": "openOnSessionStart",
+            "linux": {
+                "program": "${workspaceFolder}/out/debug/${fileDirnameBasename}"
+            },
+            "osx": {
+                "program": "${workspaceFolder}/out/debug/${fileDirnameBasename}"
+            },
+            "windows": {
+                "program": "${workspaceFolder}/out/debug/${fileDirnameBasename}.exe"
+            }
+        },
+        {
+            "name": "Launch - Release",
+            "type": "lldb",
+            "request": "launch",
+            "preLaunchTask": "Build - Release",
+            "program": "${workspaceFolder}/out/release/${fileDirnameBasename}",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "console": "internalConsole",
+            "internalConsoleOptions": "openOnSessionStart",
+            "linux": {
+                "program": "${workspaceFolder}/out/release/${fileDirnameBasename}"
+            },
+            "osx": {
+                "program": "${workspaceFolder}/out/release/${fileDirnameBasename}"
+            },
+            "windows": {
+                "program": "${workspaceFolder}/out/release/${fileDirnameBasename}.exe"
+            }
         }
     ]
 }

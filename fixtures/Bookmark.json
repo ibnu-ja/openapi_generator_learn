@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "description": "A bookmark.",
+  "properties": {
+    "position": {
+      "type": "integer",
+      "description": "Bookmark position in milliseconds"
+    },
+    "username": {
+      "type": "string",
+      "description": "Username"
+    },
+    "entry": {
+      "allOf": [
+        {
+          "$ref": "./Child.json"
+        }
+      ],
+      "description": "The bookmark file"
+    }
+  }
+}

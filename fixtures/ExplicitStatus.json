@@ -1,0 +1,9 @@
+{
+  "type": "string",
+  "description": "Explicit status of the media.",
+  "enum": [
+    "clean",
+    "explicit",
+    ""
+  ]
+}

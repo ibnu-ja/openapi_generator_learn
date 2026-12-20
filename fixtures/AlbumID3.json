@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "description": "Album with songs.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "The id of the album"
+    },
+    "name": {
+      "type": "string",
+      "description": "The album name."
+    },
+    "songCount": {
+      "type": "integer",
+      "description": "Number of songs"
+    },
+    "duration": {
+      "type": "integer",
+      "description": "Total duration of the album in seconds"
+    },
+    "isCompilation": {
+      "type": "boolean",
+      "description": "True if the album is a compilation."
+    },
+    "explicitStatus": {
+      "$ref": "./ExplicitStatus.json"
+    },
+    "releaseTypes": {
+      "type": "array",
+      "description": "The types of this album release.",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

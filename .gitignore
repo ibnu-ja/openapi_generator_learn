@@ -1,0 +1,16 @@
+# Odin build binaries & object files
+openapi_generator_learn
+*.bin
+*.out
+*.o
+*.so
+*.a
+*.dylib
+*.dll
+*.exe
+
+# Editor & OS
+*.swp
+*.swo
+*~
+.DS_Store

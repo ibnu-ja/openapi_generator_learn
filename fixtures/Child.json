@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "description": "A media.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "The id of the media."
+    },
+    "title": {
+      "type": "string",
+      "description": "The media name."
+    },
+    "duration": {
+      "type": "integer",
+      "description": "The duration of the media in seconds."
+    },
+    "isVideo": {
+      "type": "boolean",
+      "description": "Media is a video"
+    }
+  }
+}

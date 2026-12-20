@@ -5,13 +5,19 @@ import "core:fmt"
 import "core:log"
 import "core:os"
 import "core:strings"
-import "core:text/regex"
 
 Schema :: struct {
 	type:        string,
 	description: string,
 	properties:  map[string]Schema,
 	enum_val:    []string `json:"enum"`,
+	ref:         string `json:"$ref"`,
+	items:       Items,
+}
+
+Items :: struct {
+	type: string,
+	ref:  string `json:"$ref"`,
 }
 
 MODEL_NAME :: "subsonic/models.odin"
@@ -19,11 +25,15 @@ MODEL_NAME :: "subsonic/models.odin"
 main :: proc() {
 	context.logger = log.create_console_logger()
 
-	files: []string = {"./fixtures/Child.json", "./fixtures/ExplicitStatus.json"}
+	files: []string = {
+		"./fixtures/Child.json",
+		"./fixtures/ExplicitStatus.json",
+		"./fixtures/AlbumID3.json",
+	}
 
 	init_file()
 
-	for file_to_process in files {
+	for file_to_process, i in files {
 
 		content, err := os.read_entire_file_from_path(file_to_process, context.allocator)
 
@@ -53,6 +63,17 @@ main :: proc() {
 			defer delete(keys)
 			write_struct(plain, name, keys[:])
 		}
+
+		if i != len(files) - 1 {
+			f, err2 := os.open(MODEL_NAME, {.Write, .Append})
+			if err2 != nil {
+				log.error("failed to append")
+			}
+			defer os.close(f)
+
+			_, err := os.write_byte(f, '\n')
+		}
+
 	}
 }
 
@@ -65,18 +86,35 @@ init_file :: proc() -> os.Error {
 	return os.write_entire_file(MODEL_NAME, "package subsonic\n\n")
 }
 
-odin_type :: proc(t: string) -> string {
-	switch t {
-	case "string":
-		return "string"
-	case "integer":
-		return "int"
-	case "boolean":
-		return "bool"
-	case "number":
-		return "f64"
-	case:
-		return "any"
+odin_type :: proc(prop: Schema) -> string {
+	if len(prop.ref) > 0 {
+		ref := os.stem(prop.ref)
+		return strings.to_ada_case(ref)
+	} else {
+		switch prop.type {
+		case "string":
+			return strings.clone("string")
+		case "integer":
+			return strings.clone("int")
+		case "boolean":
+			return strings.clone("bool")
+		case "number":
+			// sadge can't check if floating or integer
+			return strings.clone("f64")
+		case "array":
+			if len(prop.items.type) == 0 && len(prop.items.ref) == 0 {
+				return strings.clone("[]any")
+			}
+			elem_schema := Schema {
+				type = prop.items.type,
+				ref  = prop.items.ref,
+			}
+			elem := odin_type(elem_schema)
+
+			return fmt.aprintf("[]%v", elem)
+		case:
+			return strings.clone("any")
+		}
 	}
 }
 
@@ -147,7 +185,8 @@ write_struct :: proc(schema: Schema, name: string, keys: []string) -> os.Error {
 
 	for key in keys {
 		property := schema.properties[key]
-		type := odin_type(property.type)
+		type := odin_type(property)
+		defer delete(type)
 		struct_field := strings.to_snake_case(key)
 		fmt.sbprintf(
 			&sb,
@@ -157,18 +196,24 @@ write_struct :: proc(schema: Schema, name: string, keys: []string) -> os.Error {
 			"", //padding
 			type,
 		)
+
 		//json
 		if key != struct_field {
 			// log.infof("should write json on %v", key)
 			fmt.sbprintf(&sb, " `json:\"%v\"`", key)
 		}
 
+		strings.write_byte(&sb, ',')
+
 		//description
-		fmt.sbprintf(&sb, ", // %v", property.description)
+		if len(property.description) > 0 {
+			fmt.sbprintf(&sb, " // %v", property.description)
+		}
+
 		strings.write_byte(&sb, '\n')
 	}
 
-	strings.write_string(&sb, "}\n\n")
+	strings.write_string(&sb, "}\n")
 
 	str := strings.to_string(sb)
 
@@ -188,7 +233,7 @@ write_enum :: proc(schema: Schema, name: string) -> os.Error {
 	fmt.sbprintfln(&sb, "// %v", schema.description)
 
 	//write values as comment
-	strings.write_string(&sb, "// Values: ")
+	strings.write_string(&sb, "//\n// Values: ")
 
 	for val, i in schema.enum_val {
 		fmt.sbprintf(&sb, "'%v'", val)

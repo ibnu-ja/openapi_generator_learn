@@ -50,3 +50,17 @@ Album_Id3 :: struct {
 	release_types:   []string `json:"releaseTypes"`, // The types of this album release.
 	song:            []Child, // The list of songs
 }
+
+Error :: struct {
+	code:     int, // The error code.
+	message:  string, // The optional error message
+	help_url: string `json:"helpUrl"`, // A URL which may provide additional context for the error
+}
+
+// Common answer wrapper.
+Subsonic_Response :: struct {
+	subsonic_response: union {
+		Playlist,
+		Error,
+	} `json:"subsonic-response"`,
+}

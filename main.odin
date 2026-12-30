@@ -29,6 +29,7 @@ Json_Values :: struct {
 Json_Composition :: struct {
 	ref:    string `json:"$ref"`,
 	all_of: []Json_Schema `json:"allOf"`,
+	one_of: []Json_Schema `json:"oneOf"`,
 }
 
 Json_Metadata :: struct {
@@ -72,6 +73,8 @@ main :: proc() {
 		"./fixtures/PlaylistWithSongs.json",
 		"./fixtures/Bookmark.json",
 		"./fixtures/AlbumID3.json",
+		"./fixtures/Error.json",
+		"./fixtures/SubsonicResponse.json",
 	}
 
 	init_file()
@@ -262,6 +265,24 @@ odin_type :: proc(prop: Json_Schema) -> string {
 		ref := os.stem(prop.ref)
 		return strings.to_ada_case(ref)
 	}
+
+	if len(prop.one_of) > 0 {
+
+		sb := strings.builder_make()
+
+		strings.write_string(&sb, "union {\n")
+
+		for oneof_schema in prop.one_of {
+			type := odin_type(oneof_schema)
+			defer delete(type)
+			fmt.sbprintf(&sb, "\t\t%v,\n", type)
+		}
+
+		strings.write_string(&sb, "\t}")
+
+		return strings.to_string(sb)
+	}
+
 	if len(prop.all_of) == 1 {
 		return odin_type(prop.all_of[0])
 	}

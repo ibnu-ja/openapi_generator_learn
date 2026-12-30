@@ -4,6 +4,8 @@ import "core:encoding/json"
 import "core:fmt"
 import "core:log"
 import "core:os"
+import "core:path/filepath"
+import "core:slice"
 import "core:strings"
 
 Json_Schema :: struct {
@@ -51,79 +53,115 @@ Schema :: struct {
 	fields: [dynamic]Field,
 }
 
-MODEL_NAME :: "subsonic/models.odin"
+DEFAULT_SCHEMA_DIR :: "spec/openapi/schemas"
+DEFAULT_MODEL_PATH :: "subsonic/models.odin"
 
-append_newline :: proc() {
-	f, err2 := os.open(MODEL_NAME, {.Write, .Append})
+append_newline :: proc(out_path: string) {
+	f, err2 := os.open(out_path, {.Write, .Append})
 	if err2 != nil {
 		log.error("failed to append")
+		return
 	}
 	defer os.close(f)
 
-	_, err := os.write_byte(f, '\n')
+	_, _ = os.write_byte(f, '\n')
 }
 
-main :: proc() {
-	context.logger = log.create_console_logger()
+collect_schema_files :: proc(dir: string) -> ([dynamic]string, os.Error) {
+	files: [dynamic]string
+	w := os.walker_create(dir)
+	defer os.walker_destroy(&w)
 
-	files: []string = {
-		"./fixtures/Child.json",
-		"./fixtures/ExplicitStatus.json",
-		"./fixtures/Playlist.json",
-		"./fixtures/PlaylistWithSongs.json",
-		"./fixtures/Bookmark.json",
-		"./fixtures/AlbumID3.json",
-		"./fixtures/Error.json",
-		"./fixtures/SubsonicResponse.json",
+	for info in os.walker_walk(&w) {
+		if info.type != .Regular || !strings.has_suffix(info.name, ".json") {
+			continue
+		}
+		append(&files, strings.clone(info.fullpath))
 	}
 
-	init_file()
+	if _, err := os.walker_error(&w); err != nil {
+		for f in files {
+			delete(f)
+		}
+		delete(files)
+		return nil, err
+	}
 
+	slice.sort(files[:])
+	return files, nil
+}
 
-	schemas, err := load_schemas(files)
-	if err {
+generate_models :: proc(files: []string, out_path: string) -> bool {
+	if err := init_file(out_path); err != nil {
+		log.error("failed to init output file:", err)
+		return false
+	}
+
+	schemas, load_err := load_schemas(files)
+	if load_err {
 		log.error("failed to load schema")
-		return
+		return false
 	}
-
 	defer {
 		for _, s in schemas {
-			// to free each Schema's fields slice.
 			delete(s.fields)
 		}
 	}
 	defer delete(schemas)
 
-
-	// log.info(schemas)
-	// log.info(ordered_keys)
-
 	for file, i in files {
-
-		// log.info(keys[:])
 		name := os.stem(file)
-		// log.info(name)
-		// log.info(schemas[name])
-
 		schema := schemas[name]
-		// log.info(schema.all_of)
 
-		if (len(schema.json.enum_val) > 0 && schema.json.type == "string") {
-			write_enum(schema.json, name)
-		} else {
-			if len(schema.json.all_of) > 0 {
-				desc, merged := merge_all_of(name, schemas)
-				defer delete(merged)
-				write_struct(desc, name, merged[:])
-			} else {
-				write_struct(schema.json.description, name, schema.fields[:])
+		if len(schema.json.enum_val) > 0 && schema.json.type == "string" {
+			if err := write_enum(out_path, schema.json, name); err != nil {
+				log.error("failed to write enum:", name, err)
+				return false
 			}
-
+		} else if len(schema.json.all_of) > 0 {
+			desc, merged := merge_all_of(name, schemas)
+			defer delete(merged)
+			if err := write_struct(out_path, desc, name, merged[:]); err != nil {
+				log.error("failed to write struct:", name, err)
+				return false
+			}
+		} else {
+			if err := write_struct(out_path, schema.json.description, name, schema.fields[:]); err != nil {
+				log.error("failed to write struct:", name, err)
+				return false
+			}
 		}
 
 		if i != len(files) - 1 {
-			append_newline()
+			append_newline(out_path)
 		}
+	}
+
+	return true
+}
+
+main :: proc() {
+	context.logger = log.create_console_logger()
+
+	if !os.exists(DEFAULT_SCHEMA_DIR) {
+		log.errorf("schema directory not found: %s", DEFAULT_SCHEMA_DIR)
+		os.exit(1)
+	}
+
+	files, err := collect_schema_files(DEFAULT_SCHEMA_DIR)
+	if err != nil {
+		log.error("failed to scan schema directory:", err)
+		os.exit(1)
+	}
+	defer {
+		for f in files {
+			delete(f)
+		}
+		delete(files)
+	}
+
+	if !generate_models(files[:], DEFAULT_MODEL_PATH) {
+		os.exit(1)
 	}
 }
 
@@ -252,12 +290,13 @@ load_schemas :: proc(files: []string) -> (map[string]Schema, bool) {
 }
 
 // create directories and file if not exists
-init_file :: proc() -> os.Error {
-	if !os.exists("subsonic") {
-		os.make_directory_all("subsonic") or_return
+init_file :: proc(out_path: string) -> os.Error {
+	dir := filepath.dir(out_path)
+	if len(dir) > 0 && dir != "." && !os.exists(dir) {
+		os.make_directory_all(dir) or_return
 	}
 
-	return os.write_entire_file(MODEL_NAME, "package subsonic\n\n")
+	return os.write_entire_file(out_path, "package subsonic\n\n")
 }
 
 odin_type :: proc(prop: Json_Schema) -> string {
@@ -375,7 +414,7 @@ write_doc_comment :: proc(sb: ^strings.Builder, text: string, prefix := "// ") {
 }
 
 // name: struct name
-write_struct :: proc(description: string, name: string, fields: []Field) -> os.Error {
+write_struct :: proc(out_path: string, description: string, name: string, fields: []Field) -> os.Error {
 	sb := strings.builder_make()
 	defer strings.builder_destroy(&sb)
 
@@ -437,7 +476,7 @@ write_struct :: proc(description: string, name: string, fields: []Field) -> os.E
 
 	str := strings.to_string(sb)
 
-	f := os.open(MODEL_NAME, {.Write, .Append}) or_return
+	f := os.open(out_path, {.Write, .Append}) or_return
 	defer os.close(f)
 
 	_, err := os.write_string(f, str)
@@ -445,7 +484,7 @@ write_struct :: proc(description: string, name: string, fields: []Field) -> os.E
 	return err
 }
 
-write_enum :: proc(schema: Json_Schema, name: string) -> os.Error {
+write_enum :: proc(out_path: string, schema: Json_Schema, name: string) -> os.Error {
 	sb := strings.builder_make()
 	defer strings.builder_destroy(&sb)
 
@@ -474,7 +513,7 @@ write_enum :: proc(schema: Json_Schema, name: string) -> os.Error {
 
 	str := strings.to_string(sb)
 
-	f := os.open(MODEL_NAME, {.Write, .Append}) or_return
+	f := os.open(out_path, {.Write, .Append}) or_return
 	defer os.close(f)
 
 	_, err := os.write_string(f, str)

@@ -7,13 +7,32 @@ import "core:os"
 import "core:strings"
 
 Json_Schema :: struct {
-	type:        string,
+	using _: Json_Type,
+	using _: Json_Structure,
+	using _: Json_Values,
+	using _: Json_Composition,
+	using _: Json_Metadata,
+}
+Json_Type :: struct {
+	type: string,
+}
+
+Json_Structure :: struct {
+	properties: map[string]Json_Schema,
+	items:      Items,
+}
+
+Json_Values :: struct {
+	enum_val: []json.Value `json:"enum"`,
+}
+
+Json_Composition :: struct {
+	ref:    string `json:"$ref"`,
+	all_of: []Json_Schema `json:"allOf"`,
+}
+
+Json_Metadata :: struct {
 	description: string,
-	properties:  map[string]Json_Schema,
-	enum_val:    []string `json:"enum"`,
-	ref:         string `json:"$ref"`,
-	items:       Items,
-	all_of:      []Json_Schema `json:"allOf"`,
 }
 
 Items :: struct {

@@ -408,7 +408,12 @@ ordered_property_keys :: proc(data: []byte) -> [dynamic]string {
 
 write_doc_comment :: proc(sb: ^strings.Builder, text: string, prefix := "// ") {
 	rest := text
+	empty_prefix := strings.trim_right_space(prefix)
 	for line in strings.split_lines_iterator(&rest) {
+		if len(line) == 0 {
+			fmt.sbprintfln(sb, "%s", empty_prefix)
+			continue
+		}
 		fmt.sbprintfln(sb, "%s%s", prefix, line)
 	}
 }
@@ -426,6 +431,14 @@ write_struct :: proc(out_path: string, description: string, name: string, fields
 	// write struct opening
 	struct_name := strings.to_ada_case(name)
 	defer delete(struct_name)
+	if len(fields) == 0 {
+		fmt.sbprintfln(&sb, "%v :: struct {{}}", struct_name)
+		str := strings.to_string(sb)
+		f := os.open(out_path, {.Write, .Append}) or_return
+		defer os.close(f)
+		_, err := os.write_string(f, str)
+		return err
+	}
 	fmt.sbprintfln(&sb, "%v :: struct {{", struct_name)
 
 	// count for padding

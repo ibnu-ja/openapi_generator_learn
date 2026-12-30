@@ -843,7 +843,7 @@ Stream_Details :: struct {
 // Structured lyrics
 Structured_Lyrics :: struct {
 	// The lyrics language (ideally ISO 639). If the language is unknown (e.g. lrc file), the server must return `und` (ISO standard) or `xxx` (common value for taggers). Ideally, the server will return lang as an ISO 639 (2/3) code. However, tagged files and external lyrics can come with any value as a potential language code, so clients should take care when displaying lang.
-	// 
+	//
 	// Furthermore, there is special behavior for the value xxx. While not an ISO code, it is commonly used by taggers and other parsing software. Clients should treat xxx as not having a specified language (equivalent to the und code).
 	lang:           string,
 	synced:         bool, // True if the lyrics are synced, false otherwise
@@ -909,8 +909,7 @@ Transcode_Decision :: struct {
 }
 
 // A transcode decision.
-Transcode_Decision_Response :: struct {
-}
+Transcode_Decision_Response :: struct {}
 
 // The transcoding extension
 Transcoding :: struct {

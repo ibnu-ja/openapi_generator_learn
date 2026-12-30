@@ -87,14 +87,13 @@ main :: proc() {
 		if (len(schema.json.enum_val) > 0 && schema.json.type == "string") {
 			write_enum(schema.json, name)
 		} else {
-			// if len(schema.json.all_of) > 0 {
-			// 	merged_schema, merged_keys := merge_all_of(schema.json, name, schemas, ordered_keys)
-			// 	defer delete(merged_schema.properties)
-			// 	defer delete(merged_keys)
-			// 	write_struct(merged_schema, name, merged_keys[:])
-			// } else {
-			write_struct(schema.json.description, name, schema.fields[:])
-			// }
+			if len(schema.json.all_of) > 0 {
+				desc, merged := merge_all_of(name, schemas)
+				defer delete(merged)
+				write_struct(desc, name, merged[:])
+			} else {
+				write_struct(schema.json.description, name, schema.fields[:])
+			}
 
 		}
 
@@ -104,40 +103,63 @@ main :: proc() {
 	}
 }
 
-// merge_all_of :: proc(
-// 	schema: Json_Schema,
-// 	name: string,
-// 	schemas: map[string]Json_Schema,
-// 	ordered_keys: map[string][dynamic]string,
-// ) -> (
-// 	Json_Schema,
-// 	[dynamic]string,
-// ) {
-// 	merged_schema: Json_Schema
-// 	merged_keys: [dynamic]string
+find_field_index :: proc(fields: []Field, name: string) -> int {
+	for field, index in fields {
+		if field.name == name {
+			return index
+		}
+	}
 
-// 	merged_schema.description = schema.description
+	return -1
+}
 
-// 	for part in schema.all_of {
-// 		src := part
-// 		src_keys := ordered_keys[name]
-// 		if len(part.ref) > 0 {
-// 			ref_name := os.stem(part.ref)
-// 			src = schemas[ref_name]
-// 			src_keys = ordered_keys[ref_name]
-// 		}
+upsert_fields :: proc(fields: ^[dynamic]Field, src_fields: []Field) {
+	for field in src_fields {
+		i := find_field_index(fields[:], field.name)
+		if i >= 0 {
+			fields[i].json = field.json
+		} else {
+			append(fields, field)
+		}
+	}
+}
 
-// 		if len(merged_schema.description) == 0 {
-// 			merged_schema.description = src.description
-// 		}
-// 		for k in src_keys {
-// 			append(&merged_keys, k)
-// 			merged_schema.properties[k] = src.properties[k]
-// 		}
-// 	}
+/*
+combine $ref and inline fields for struct "name"
 
-// 	return merged_schema, merged_keys
-// }
+Inputs:
+- name: the schema being merged
+- schemas: lookup map of loaded schemas
+
+Returns:
+- desc: name's description if not empty, or first description found in $ref
+- merged: combined fields (caller frees with delete)
+*/
+merge_all_of :: proc(name: string, schemas: map[string]Schema) -> (string, [dynamic]Field) {
+	desc := schemas[name].json.description
+	merged: [dynamic]Field
+
+	for part in schemas[name].json.all_of {
+		src_desc := part.description
+		src_fields := schemas[name].fields[:]
+
+		if len(part.ref) > 0 {
+			ref := schemas[os.stem(part.ref)]
+
+			src_desc = ref.json.description
+			src_fields = ref.fields[:]
+		}
+
+		if len(desc) == 0 {
+			desc = src_desc
+		}
+
+		upsert_fields(&merged, src_fields)
+
+	}
+
+	return desc, merged
+}
 
 build_fields :: proc(properties: map[string]Json_Schema, keys: []string) -> [dynamic]Field {
 	fields: [dynamic]Field
@@ -151,7 +173,7 @@ build_fields :: proc(properties: map[string]Json_Schema, keys: []string) -> [dyn
 	return fields
 }
 
-find_all_of_properties :: proc (all_of: []Json_Schema) -> map[string]Json_Schema {
+find_all_of_properties :: proc(all_of: []Json_Schema) -> map[string]Json_Schema {
 	for part in all_of {
 		if len(part.ref) > 0 || len(part.properties) == 0 {
 			continue

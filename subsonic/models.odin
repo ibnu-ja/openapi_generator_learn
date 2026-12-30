@@ -22,6 +22,12 @@ Playlist :: struct {
 	duration:   int, // Playlist duration in seconds
 }
 
+// Playlist.
 Playlist_With_Songs :: struct {
-	entry: []Child, // The list of songs
+	id:         string, // Id of the playlist
+	name:       string, // Name of the playlist
+	public:     bool, // Is the playlist public
+	song_count: int `json:"songCount"`, // number of songs
+	duration:   int, // Playlist duration in seconds
+	entry:      []Child, // The list of songs
 }

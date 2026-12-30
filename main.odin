@@ -367,6 +367,13 @@ ordered_property_keys :: proc(data: []byte) -> [dynamic]string {
 	return keys
 }
 
+write_doc_comment :: proc(sb: ^strings.Builder, text: string, prefix := "// ") {
+	rest := text
+	for line in strings.split_lines_iterator(&rest) {
+		fmt.sbprintfln(sb, "%s%s", prefix, line)
+	}
+}
+
 // name: struct name
 write_struct :: proc(description: string, name: string, fields: []Field) -> os.Error {
 	sb := strings.builder_make()
@@ -374,7 +381,7 @@ write_struct :: proc(description: string, name: string, fields: []Field) -> os.E
 
 	//write description as comment
 	if len(description) > 0 {
-		fmt.sbprintfln(&sb, "// %v", description)
+		write_doc_comment(&sb, description)
 	}
 
 	// write struct opening
@@ -396,6 +403,11 @@ write_struct :: proc(description: string, name: string, fields: []Field) -> os.E
 		defer delete(type)
 		struct_field := strings.to_snake_case(field.name)
 		defer delete(struct_field)
+		is_multiline := strings.contains_rune(json.description, '\n')
+		if len(json.description) > 0 && is_multiline {
+			write_doc_comment(&sb, json.description, "\t// ")
+		}
+
 		fmt.sbprintf(
 			&sb,
 			"\t%v:%*s%v",
@@ -414,8 +426,8 @@ write_struct :: proc(description: string, name: string, fields: []Field) -> os.E
 		strings.write_byte(&sb, ',')
 
 		//description
-		if len(json.description) > 0 {
-			fmt.sbprintf(&sb, " // %v", json.description)
+		if len(json.description) > 0 && !is_multiline {
+			fmt.sbprintf(&sb, " // %s", json.description)
 		}
 
 		strings.write_byte(&sb, '\n')
@@ -438,7 +450,9 @@ write_enum :: proc(schema: Json_Schema, name: string) -> os.Error {
 	defer strings.builder_destroy(&sb)
 
 	//write description as comment
-	fmt.sbprintfln(&sb, "// %v", schema.description)
+	if len(schema.description) > 0 {
+		write_doc_comment(&sb, schema.description)
+	}
 
 	//write values as comment
 	strings.write_string(&sb, "//\n// Values: ")

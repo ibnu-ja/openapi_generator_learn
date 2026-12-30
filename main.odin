@@ -49,8 +49,8 @@ main :: proc() {
 	files: []string = {
 		"./fixtures/Child.json",
 		"./fixtures/ExplicitStatus.json",
-		"./fixtures/AlbumID3.json",
-		"./fixtures/AlbumID3WithSongs.json",
+		"./fixtures/Playlist.json",
+		"./fixtures/PlaylistWithSongs.json",
 	}
 
 	init_file()

@@ -1,17 +1,17 @@
 {
   "allOf": [
     {
-      "$ref": "./AlbumID3.json"
+      "$ref": "./Playlist.json"
     },
     {
       "type": "object",
       "properties": {
-        "song": {
+        "entry": {
           "type": "array",
-          "description": "The list of songs",
           "items": {
             "$ref": "./Child.json"
-          }
+          },
+          "description": "The list of songs"
         }
       }
     }

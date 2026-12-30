@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "description": "Playlist.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Id of the playlist"
+    },
+    "name": {
+      "type": "string",
+      "description": "Name of the playlist"
+    },
+    "public": {
+      "type": "boolean",
+      "description": "Is the playlist public"
+    },
+    "songCount": {
+      "type": "integer",
+      "description": "number of songs"
+    },
+    "duration": {
+      "type": "integer",
+      "description": "Playlist duration in seconds"
+    }
+  }
+}

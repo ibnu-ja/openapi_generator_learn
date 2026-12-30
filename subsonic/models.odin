@@ -13,19 +13,16 @@ Child :: struct {
 // Values: 'clean','explicit',''
 Explicit_Status :: distinct string
 
-// Album with songs.
-Album_Id3 :: struct {
-	id:              string, // The id of the album
-	name:            string, // The album name.
-	song_count:      int `json:"songCount"`, // Number of songs
-	duration:        int, // Total duration of the album in seconds
-	is_compilation:  bool `json:"isCompilation"`, // True if the album is a compilation.
-	explicit_status: Explicit_Status `json:"explicitStatus"`,
-	release_types:   []string `json:"releaseTypes"`, // The types of this album release.
-	song:            []Child, // The list of songs
+// Playlist.
+Playlist :: struct {
+	id:         string, // Id of the playlist
+	name:       string, // Name of the playlist
+	public:     bool, // Is the playlist public
+	song_count: int `json:"songCount"`, // number of songs
+	duration:   int, // Playlist duration in seconds
 }
 
-//
-Album_Id3with_Songs :: struct {
-	song: []Child, // The list of songs
+// 
+Playlist_With_Songs :: struct {
+	entry: []Child, // The list of songs
 }

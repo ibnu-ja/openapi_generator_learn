@@ -22,7 +22,6 @@ Playlist :: struct {
 	duration:   int, // Playlist duration in seconds
 }
 
-// 
 Playlist_With_Songs :: struct {
 	entry: []Child, // The list of songs
 }

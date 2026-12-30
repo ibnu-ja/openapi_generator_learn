@@ -304,7 +304,9 @@ write_struct :: proc(description: string, name: string, fields: []Field) -> os.E
 	defer strings.builder_destroy(&sb)
 
 	//write description as comment
-	fmt.sbprintfln(&sb, "// %v", description)
+	if len(description) > 0 {
+		fmt.sbprintfln(&sb, "// %v", description)
+	}
 
 	// write struct opening
 	struct_name := strings.to_ada_case(name)

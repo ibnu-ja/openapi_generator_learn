@@ -50,7 +50,7 @@ main :: proc() {
 		"./fixtures/Child.json",
 		"./fixtures/ExplicitStatus.json",
 		"./fixtures/AlbumID3.json",
-		// "./fixtures/AlbumID3WithSongs.json",
+		"./fixtures/AlbumID3WithSongs.json",
 	}
 
 	init_file()
@@ -151,6 +151,18 @@ build_fields :: proc(properties: map[string]Json_Schema, keys: []string) -> [dyn
 	return fields
 }
 
+find_all_of_properties :: proc (all_of: []Json_Schema) -> map[string]Json_Schema {
+	for part in all_of {
+		if len(part.ref) > 0 || len(part.properties) == 0 {
+			continue
+		}
+
+		return part.properties
+	}
+
+	return nil
+}
+
 load_schemas :: proc(files: []string) -> (map[string]Schema, bool) {
 	schemas: map[string]Schema
 
@@ -174,9 +186,15 @@ load_schemas :: proc(files: []string) -> (map[string]Schema, bool) {
 		keys := ordered_property_keys(content)
 		defer delete(keys)
 
-		fields := build_fields(raw.properties, keys[:])
+		properties := raw.properties
 
-		delete(raw.properties)
+		if len(properties) == 0 {
+			properties = find_all_of_properties(raw.all_of)
+		}
+
+		fields := build_fields(properties, keys[:])
+		delete(properties)
+
 		raw.properties = nil
 		schemas[os.stem(file)] = Schema {
 			json   = raw,

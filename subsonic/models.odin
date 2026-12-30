@@ -24,3 +24,8 @@ Album_Id3 :: struct {
 	release_types:   []string `json:"releaseTypes"`, // The types of this album release.
 	song:            []Child, // The list of songs
 }
+
+//
+Album_Id3with_Songs :: struct {
+	song: []Child, // The list of songs
+}

@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "integer",
+      "enum": [0, 10, 20, 30, 40, 41, 42, 43, 44, 50, 60, 70],
+      "description": "The error code."
+    },
+    "message": {
+      "type": "string",
+      "description": "The optional error message"
+    },
+    "helpUrl": {
+      "type": "string",
+      "description": "A URL which may provide additional context for the error"
+    }
+  }
+}

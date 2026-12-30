@@ -6,14 +6,14 @@ import "core:log"
 import "core:os"
 import "core:strings"
 
-Schema :: struct {
+Json_Schema :: struct {
 	type:        string,
 	description: string,
-	properties:  map[string]Schema,
+	properties:  map[string]Json_Schema,
 	enum_val:    []string `json:"enum"`,
 	ref:         string `json:"$ref"`,
 	items:       Items,
-	all_of:      []Schema `json:"allOf"`,
+	all_of:      []Json_Schema `json:"allOf"`,
 }
 
 Items :: struct {
@@ -21,7 +21,27 @@ Items :: struct {
 	ref:  string `json:"$ref"`,
 }
 
+Field :: struct {
+	name: string,
+	json: Json_Schema,
+}
+
+Schema :: struct {
+	json:   Json_Schema,
+	fields: [dynamic]Field,
+}
+
 MODEL_NAME :: "subsonic/models.odin"
+
+append_newline :: proc() {
+	f, err2 := os.open(MODEL_NAME, {.Write, .Append})
+	if err2 != nil {
+		log.error("failed to append")
+	}
+	defer os.close(f)
+
+	_, err := os.write_byte(f, '\n')
+}
 
 main :: proc() {
 	context.logger = log.create_console_logger()
@@ -30,53 +50,141 @@ main :: proc() {
 		"./fixtures/Child.json",
 		"./fixtures/ExplicitStatus.json",
 		"./fixtures/AlbumID3.json",
-		"./fixtures/AlbumID3WithSongs.json",
+		// "./fixtures/AlbumID3WithSongs.json",
 	}
 
 	init_file()
 
-	for file_to_process, i in files {
 
-		content, err := os.read_entire_file_from_path(file_to_process, context.allocator)
+	schemas, err := load_schemas(files)
+	if err {
+		log.error("failed to load schema")
+		return
+	}
 
-		name := os.stem(file_to_process)
-
-		if (err != nil) {
-			log.error(err)
-			return
+	defer {
+		for _, s in schemas {
+			// to free each Schema's fields slice.
+			delete(s.fields)
 		}
+	}
+	defer delete(schemas)
 
-		schema: Schema
 
-		if err := json.unmarshal(content, &schema); err != nil {
-			log.error("Failed to unmarshal JSON")
-			return
-		}
+	// log.info(schemas)
+	// log.info(ordered_keys)
 
+	for file, i in files {
 
 		// log.info(keys[:])
+		name := os.stem(file)
+		// log.info(name)
+		// log.info(schemas[name])
 
-		// log.info(os.stem(file_to_process))
+		schema := schemas[name]
+		// log.info(schema.all_of)
 
-		if (len(schema.enum_val) > 0 && schema.type == "string") {
-			write_enum(schema, name)
+		if (len(schema.json.enum_val) > 0 && schema.json.type == "string") {
+			write_enum(schema.json, name)
 		} else {
-			keys := ordered_property_keys(content)
-			defer delete(keys)
-			write_struct(schema, name, keys[:])
+			// if len(schema.json.all_of) > 0 {
+			// 	merged_schema, merged_keys := merge_all_of(schema.json, name, schemas, ordered_keys)
+			// 	defer delete(merged_schema.properties)
+			// 	defer delete(merged_keys)
+			// 	write_struct(merged_schema, name, merged_keys[:])
+			// } else {
+			write_struct(schema.json.description, name, schema.fields[:])
+			// }
+
 		}
 
 		if i != len(files) - 1 {
-			f, err2 := os.open(MODEL_NAME, {.Write, .Append})
-			if err2 != nil {
-				log.error("failed to append")
-			}
-			defer os.close(f)
+			append_newline()
+		}
+	}
+}
 
-			_, err := os.write_byte(f, '\n')
+// merge_all_of :: proc(
+// 	schema: Json_Schema,
+// 	name: string,
+// 	schemas: map[string]Json_Schema,
+// 	ordered_keys: map[string][dynamic]string,
+// ) -> (
+// 	Json_Schema,
+// 	[dynamic]string,
+// ) {
+// 	merged_schema: Json_Schema
+// 	merged_keys: [dynamic]string
+
+// 	merged_schema.description = schema.description
+
+// 	for part in schema.all_of {
+// 		src := part
+// 		src_keys := ordered_keys[name]
+// 		if len(part.ref) > 0 {
+// 			ref_name := os.stem(part.ref)
+// 			src = schemas[ref_name]
+// 			src_keys = ordered_keys[ref_name]
+// 		}
+
+// 		if len(merged_schema.description) == 0 {
+// 			merged_schema.description = src.description
+// 		}
+// 		for k in src_keys {
+// 			append(&merged_keys, k)
+// 			merged_schema.properties[k] = src.properties[k]
+// 		}
+// 	}
+
+// 	return merged_schema, merged_keys
+// }
+
+build_fields :: proc(properties: map[string]Json_Schema, keys: []string) -> [dynamic]Field {
+	fields: [dynamic]Field
+
+	for key in keys {
+		if key in properties {
+			append(&fields, Field{name = key, json = properties[key]})
+		}
+	}
+
+	return fields
+}
+
+load_schemas :: proc(files: []string) -> (map[string]Schema, bool) {
+	schemas: map[string]Schema
+
+	for file in files {
+		content, err := os.read_entire_file_from_path(file, context.allocator)
+
+		raw: Json_Schema
+
+		if err != nil {
+			log.error("Failed to read file:", err)
+			return schemas, true
 		}
 
+		json_err := json.unmarshal(content, &raw)
+
+		if json_err != nil {
+			log.error("Failed to unmarshal JSON:", json_err)
+			return schemas, true
+		}
+
+		keys := ordered_property_keys(content)
+		defer delete(keys)
+
+		fields := build_fields(raw.properties, keys[:])
+
+		delete(raw.properties)
+		raw.properties = nil
+		schemas[os.stem(file)] = Schema {
+			json   = raw,
+			fields = fields,
+		}
 	}
+
+	return schemas, false
 }
 
 // create directories and file if not exists
@@ -88,7 +196,7 @@ init_file :: proc() -> os.Error {
 	return os.write_entire_file(MODEL_NAME, "package subsonic\n\n")
 }
 
-odin_type :: proc(prop: Schema) -> string {
+odin_type :: proc(prop: Json_Schema) -> string {
 	if len(prop.ref) > 0 {
 		ref := os.stem(prop.ref)
 		return strings.to_ada_case(ref)
@@ -107,7 +215,7 @@ odin_type :: proc(prop: Schema) -> string {
 			if len(prop.items.type) == 0 && len(prop.items.ref) == 0 {
 				return strings.clone("[]any")
 			}
-			elem_schema := Schema {
+			elem_schema := Json_Schema {
 				type = prop.items.type,
 				ref  = prop.items.ref,
 			}
@@ -125,53 +233,60 @@ ordered_property_keys :: proc(data: []byte) -> [dynamic]string {
 
 	keys: [dynamic]string
 
-	found_properties := false
+	depth := 1
 
-	depth := 0
-
+	// move cursor t to "properties" in json
+	properties_seen := false
 	for {
+		tok, err := json.get_token(&t)
+
+		if err != nil || tok.kind == .EOF {
+			return keys
+		}
+
+		if tok.kind == .String && tok.text == "\"properties\"" {
+			properties_seen = true
+			continue
+		}
+
+		if properties_seen && tok.kind == .Open_Brace {
+			break
+		}
+	}
+
+	for depth > 0 {
 		tok, err := json.get_token(&t)
 
 		if err != nil || tok.kind == .EOF {
 			break
 		}
 
-		// inspect tok.kind and tok.text
-		#partial switch tok.kind {
-		case .String:
-			if depth == 0 {
-				if tok.text == "\"properties\"" {
-					found_properties = true
-				}
-			}
-			if depth == 1 {
-				// log.debug(tok)
-				// log.debug(tok.text[1:len(tok.text) - 1])
-				append(&keys, tok.text[1:len(tok.text) - 1])
-			}
+		if tok.kind == .Open_Brace {
+			depth += 1
+			continue
+		}
 
-		case .Open_Brace:
-			if depth == 0 && found_properties {
-				depth = 1
-			} else if depth > 0 {depth += 1}
-		case .Close_Brace:
-			if depth > 0 {
-				depth -= 1
-			}
-			if depth == 0 {
-				return keys
-			}
+		if tok.kind == .Close_Brace {
+			depth -= 1
+			continue
+		}
+
+		if depth == 1 && tok.kind == .String {
+			key := tok.text[1:len(tok.text) - 1]
+			append(&keys, key)
 		}
 	}
+
 	return keys
 }
 
-write_struct :: proc(schema: Schema, name: string, keys: []string) -> os.Error {
+// name: struct name
+write_struct :: proc(description: string, name: string, fields: []Field) -> os.Error {
 	sb := strings.builder_make()
 	defer strings.builder_destroy(&sb)
 
 	//write description as comment
-	fmt.sbprintfln(&sb, "// %v", schema.description)
+	fmt.sbprintfln(&sb, "// %v", description)
 
 	// write struct opening
 	struct_name := strings.to_ada_case(name)
@@ -180,16 +295,15 @@ write_struct :: proc(schema: Schema, name: string, keys: []string) -> os.Error {
 
 	// count for padding
 	max_len := 0
-	for key in schema.properties {
-		max_len = max(max_len, len(strings.to_snake_case(key)))
+	for field in fields {
+		max_len = max(max_len, len(strings.to_snake_case(field.name)))
 	}
 
-
-	for key in keys {
-		property := schema.properties[key]
-		type := odin_type(property)
+	for field in fields {
+		json := field.json
+		type := odin_type(json)
 		defer delete(type)
-		struct_field := strings.to_snake_case(key)
+		struct_field := strings.to_snake_case(field.name)
 		fmt.sbprintf(
 			&sb,
 			"\t%v:%*s%v",
@@ -200,16 +314,16 @@ write_struct :: proc(schema: Schema, name: string, keys: []string) -> os.Error {
 		)
 
 		//json
-		if key != struct_field {
+		if field.name != struct_field {
 			// log.infof("should write json on %v", key)
-			fmt.sbprintf(&sb, " `json:\"%v\"`", key)
+			fmt.sbprintf(&sb, " `json:\"%v\"`", field.name)
 		}
 
 		strings.write_byte(&sb, ',')
 
 		//description
-		if len(property.description) > 0 {
-			fmt.sbprintf(&sb, " // %v", property.description)
+		if len(json.description) > 0 {
+			fmt.sbprintf(&sb, " // %v", json.description)
 		}
 
 		strings.write_byte(&sb, '\n')
@@ -227,7 +341,7 @@ write_struct :: proc(schema: Schema, name: string, keys: []string) -> os.Error {
 	return err
 }
 
-write_enum :: proc(schema: Schema, name: string) -> os.Error {
+write_enum :: proc(schema: Json_Schema, name: string) -> os.Error {
 	sb := strings.builder_make()
 	defer strings.builder_destroy(&sb)
 

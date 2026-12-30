@@ -31,6 +31,13 @@
       "items": {
         "type": "string"
       }
+    },
+    "song": {
+      "type": "array",
+      "description": "The list of songs",
+      "items": {
+        "$ref": "./Child.json"
+      }
     }
   }
 }

@@ -22,8 +22,5 @@ Album_Id3 :: struct {
 	is_compilation:  bool `json:"isCompilation"`, // True if the album is a compilation.
 	explicit_status: Explicit_Status `json:"explicitStatus"`,
 	release_types:   []string `json:"releaseTypes"`, // The types of this album release.
-}
-
-// 
-Album_Id3with_Songs :: struct {
+	song:            []Child, // The list of songs
 }

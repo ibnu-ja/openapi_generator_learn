@@ -71,6 +71,7 @@ main :: proc() {
 		"./fixtures/Playlist.json",
 		"./fixtures/PlaylistWithSongs.json",
 		"./fixtures/Bookmark.json",
+		"./fixtures/AlbumID3.json",
 	}
 
 	init_file()

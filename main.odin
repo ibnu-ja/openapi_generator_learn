@@ -70,6 +70,7 @@ main :: proc() {
 		"./fixtures/ExplicitStatus.json",
 		"./fixtures/Playlist.json",
 		"./fixtures/PlaylistWithSongs.json",
+		"./fixtures/Bookmark.json",
 	}
 
 	init_file()
@@ -259,32 +260,36 @@ odin_type :: proc(prop: Json_Schema) -> string {
 	if len(prop.ref) > 0 {
 		ref := os.stem(prop.ref)
 		return strings.to_ada_case(ref)
-	} else {
-		switch prop.type {
-		case "string":
-			return strings.clone("string")
-		case "integer":
-			return strings.clone("int")
-		case "boolean":
-			return strings.clone("bool")
-		case "number":
-			// sadge can't check if floating or integer
-			return strings.clone("f64")
-		case "array":
-			if len(prop.items.type) == 0 && len(prop.items.ref) == 0 {
-				return strings.clone("[]any")
-			}
-			elem_schema := Json_Schema {
-				type = prop.items.type,
-				ref  = prop.items.ref,
-			}
-			elem := odin_type(elem_schema)
-
-			return fmt.aprintf("[]%v", elem)
-		case:
-			return strings.clone("any")
-		}
 	}
+	if len(prop.all_of) == 1 {
+		return odin_type(prop.all_of[0])
+	}
+
+	switch prop.type {
+	case "string":
+		return strings.clone("string")
+	case "integer":
+		return strings.clone("int")
+	case "boolean":
+		return strings.clone("bool")
+	case "number":
+		// sadge can't check if floating or integer
+		return strings.clone("f64")
+	case "array":
+		if len(prop.items.type) == 0 && len(prop.items.ref) == 0 {
+			return strings.clone("[]any")
+		}
+		elem_schema := Json_Schema {
+			type = prop.items.type,
+			ref  = prop.items.ref,
+		}
+		elem := odin_type(elem_schema)
+
+		return fmt.aprintf("[]%v", elem)
+	case:
+		return strings.clone("any")
+	}
+
 }
 
 ordered_property_keys :: proc(data: []byte) -> [dynamic]string {

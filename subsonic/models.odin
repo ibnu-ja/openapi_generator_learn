@@ -31,3 +31,10 @@ Playlist_With_Songs :: struct {
 	duration:   int, // Playlist duration in seconds
 	entry:      []Child, // The list of songs
 }
+
+// A bookmark.
+Bookmark :: struct {
+	position: int, // Bookmark position in milliseconds
+	username: string, // Username
+	entry:    Child, // The bookmark file
+}

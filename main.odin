@@ -285,6 +285,7 @@ odin_type :: proc(prop: Json_Schema) -> string {
 			ref  = prop.items.ref,
 		}
 		elem := odin_type(elem_schema)
+		defer delete(elem)
 
 		return fmt.aprintf("[]%v", elem)
 	case:
@@ -363,7 +364,9 @@ write_struct :: proc(description: string, name: string, fields: []Field) -> os.E
 	// count for padding
 	max_len := 0
 	for field in fields {
-		max_len = max(max_len, len(strings.to_snake_case(field.name)))
+		snake_case_field_name := strings.to_snake_case(field.name)
+		defer delete(snake_case_field_name)
+		max_len = max(max_len, len(snake_case_field_name))
 	}
 
 	for field in fields {
@@ -371,6 +374,7 @@ write_struct :: proc(description: string, name: string, fields: []Field) -> os.E
 		type := odin_type(json)
 		defer delete(type)
 		struct_field := strings.to_snake_case(field.name)
+		defer delete(struct_field)
 		fmt.sbprintf(
 			&sb,
 			"\t%v:%*s%v",
